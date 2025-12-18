@@ -900,16 +900,16 @@ public class Parser {
           case IMPORT -> {
             var start = next().span;
             expect(Token.LPAREN, "unexpectedToken", "(");
-            var strConst = parseStringConstant();
+            var importExpr = parseExpr(")");
             var end = expect(Token.RPAREN, "unexpectedToken", ")").span;
-            yield new Expr.ImportExpr(strConst, false, start.endWith(end));
+            yield new Expr.ImportExpr(importExpr, false, start.endWith(end));
           }
           case IMPORT_STAR -> {
             var start = next().span;
             expect(Token.LPAREN, "unexpectedToken", "(");
-            var strConst = parseStringConstant();
+            var importExpr = parseExpr(")");
             var end = expect(Token.RPAREN, "unexpectedToken", ")").span;
-            yield new Expr.ImportExpr(strConst, true, start.endWith(end));
+            yield new Expr.ImportExpr(importExpr, true, start.endWith(end));
           }
           case READ, READ_STAR, READ_QUESTION -> {
             var readType =

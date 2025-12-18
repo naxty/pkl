@@ -495,7 +495,13 @@ class SexpRenderer {
     buf.append(name)
     val oldTab = increaseTab()
     buf.append('\n')
-    renderStringConstant(expr.importStr)
+    // For constant string imports, render as stringChars for consistency with GenericSexpRenderer
+    val constStr = expr.importStrIfConstant
+    if (constStr != null) {
+      renderStringConstant(constStr)
+    } else {
+      renderExpr(expr.importExpr)
+    }
     buf.append(')')
     tab = oldTab
   }
