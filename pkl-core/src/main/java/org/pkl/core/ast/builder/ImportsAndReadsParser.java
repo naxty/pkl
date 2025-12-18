@@ -110,8 +110,14 @@ public class ImportsAndReadsParser extends AbstractAstBuilder<@Nullable List<Ent
 
   @Override
   public List<Entry> visitImportExpr(ImportExpr expr) {
-    var importStr = expr.getImportStr().getString();
-    var sourceSection = createSourceSection(expr.getImportStr());
+    // Only collect static imports (string constants) for analysis.
+    // Dynamic imports (variables, expressions) cannot be statically analyzed.
+    var importStrConstant = expr.getImportStrIfConstant();
+    if (importStrConstant == null) {
+      return Collections.emptyList();
+    }
+    var importStr = importStrConstant.getString();
+    var sourceSection = createSourceSection(importStrConstant);
     return Collections.singletonList(
         new Entry(true, expr.isGlob(), false, false, importStr, sourceSection));
   }

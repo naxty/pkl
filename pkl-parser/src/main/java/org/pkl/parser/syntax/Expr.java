@@ -223,8 +223,8 @@ public abstract sealed class Expr extends AbstractNode {
   public static final class ImportExpr extends Expr {
     private final boolean isGlob;
 
-    public ImportExpr(StringConstant importStr, boolean isGlob, Span span) {
-      super(span, List.of(importStr));
+    public ImportExpr(Expr importExpr, boolean isGlob, Span span) {
+      super(span, List.of(importExpr));
       this.isGlob = isGlob;
     }
 
@@ -233,9 +233,48 @@ public abstract sealed class Expr extends AbstractNode {
       return visitor.visitImportExpr(this);
     }
 
-    public StringConstant getImportStr() {
+    /**
+     * Returns the import expression. This can be any expression that evaluates to a string at
+     * runtime (e.g., a string literal, variable reference, or computed expression).
+     *
+     * For static analysis purposes, use {@link #getImportStrIfConstant()} to check if this is a
+     * constant string.
+     */
+    public Expr getImportExpr() {
       assert children != null;
-      return (StringConstant) children.get(0);
+      return (Expr) children.get(0);
+    }
+
+    /**
+     * Returns the import string if this is a constant string literal, null otherwise.
+     *
+     * This is useful for static analysis tools that need to determine imports without executing
+     * code. Dynamic imports (variables, expressions) will return null.
+     */
+    public @Nullable StringConstant getImportStrIfConstant() {
+      assert children != null;
+      var child = children.get(0);
+      if (child instanceof SingleLineStringLiteralExpr strExpr) {
+        return extractConstantFromStringLiteral(strExpr.getParts(), strExpr.span());
+      }
+      if (child instanceof MultiLineStringLiteralExpr strExpr) {
+        return extractConstantFromStringLiteral(strExpr.getParts(), strExpr.span());
+      }
+      return null;
+    }
+
+    private static @Nullable StringConstant extractConstantFromStringLiteral(
+        List<StringPart> parts, Span span) {
+      // Empty string
+      if (parts.isEmpty()) {
+        return new StringConstant("", span);
+      }
+      // Single string constant (no interpolation)
+      if (parts.size() == 1 && parts.get(0) instanceof StringPart.StringChars chars) {
+        return new StringConstant(chars.getString(), span);
+      }
+      // Multiple parts (interpolation) or non-constant
+      return null;
     }
 
     public boolean isGlob() {

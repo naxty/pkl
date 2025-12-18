@@ -117,6 +117,8 @@ import org.pkl.core.ast.expression.primary.ThisNode;
 import org.pkl.core.ast.expression.ternary.IfElseNode;
 import org.pkl.core.ast.expression.unary.AbstractImportNode;
 import org.pkl.core.ast.expression.unary.AbstractReadNode;
+import org.pkl.core.ast.expression.unary.ImportDynamicNodeGen;
+import org.pkl.core.ast.expression.unary.ImportGlobDynamicNodeGen;
 import org.pkl.core.ast.expression.unary.ImportGlobNode;
 import org.pkl.core.ast.expression.unary.ImportNode;
 import org.pkl.core.ast.expression.unary.LogicalNotNodeGen;
@@ -604,12 +606,28 @@ public class AstBuilder extends AbstractAstBuilder<Object> {
   }
 
   @Override
-  public AbstractImportNode visitImportExpr(ImportExpr expr) {
-    var importUriCtx = expr.getImportStr();
-    return doVisitImport(expr.isGlob(), expr, importUriCtx);
+  public ExpressionNode visitImportExpr(ImportExpr expr) {
+    var importExpr = expr.getImportExpr();
+    var section = createSourceSection(expr);
+
+    // Check if this is a constant string that can be resolved at parse time
+    var constantStr = expr.getImportStrIfConstant();
+    if (constantStr != null) {
+      // Static import - resolve at parse time
+      return doVisitStaticImport(expr.isGlob(), expr, constantStr);
+    }
+
+    // Dynamic import - resolve at runtime
+    var importExprNode = visitExpr(importExpr);
+    if (expr.isGlob()) {
+      return ImportGlobDynamicNodeGen.create(
+          language, section, moduleInfo.getResolvedModuleKey(), importExprNode);
+    }
+    return ImportDynamicNodeGen.create(
+        language, section, moduleInfo.getResolvedModuleKey(), importExprNode);
   }
 
-  private AbstractImportNode doVisitImport(
+  private AbstractImportNode doVisitStaticImport(
       boolean isGlobImport, Node node, StringConstant importUriNode) {
     var section = createSourceSection(node);
     var importUri = importUriNode.getString();
@@ -621,6 +639,11 @@ public class AstBuilder extends AbstractAstBuilder<Object> {
       return new ImportGlobNode(section, moduleInfo.getResolvedModuleKey(), resolvedUri, importUri);
     }
     return new ImportNode(language, section, moduleInfo.getResolvedModuleKey(), resolvedUri);
+  }
+
+  private AbstractImportNode doVisitImport(
+      boolean isGlobImport, Node node, StringConstant importUriNode) {
+    return doVisitStaticImport(isGlobImport, node, importUriNode);
   }
 
   @Override
